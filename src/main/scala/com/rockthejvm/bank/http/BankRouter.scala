@@ -4,10 +4,8 @@ import akka.http.scaladsl.server.Directives._
 import akka.actor.typed.{ ActorRef, ActorSystem }
 import akka.http.scaladsl.model.StatusCodes
 import akka.http.scaladsl.model.headers.Location
-import com.rockthejvm.bank.actors.PersistentBankAccount.Command
-import com.rockthejvm.bank.actors.PersistentBankAccount.Command._
-import com.rockthejvm.bank.actors.PersistentBankAccount.Response
-import com.rockthejvm.bank.actors.PersistentBankAccount.Response._
+import com.rockthejvm.bank.commands.{ BankCommand, CreateBankAccount, UpdateBalance, GetBankAccount }
+import com.rockthejvm.bank.responses.{ BankResponse, BankAccountCreatedResponse, BankAccountBalanceUpdatedResponse, GetBankAccountResponse }
 import io.circe.generic.auto._
 import de.heikoseeberger.akkahttpcirce.FailFastCirceSupport._
 import akka.actor.typed.scaladsl.AskPattern._
@@ -22,7 +20,7 @@ import cats.data.Validated.{ Invalid, Valid }
 import cats.implicits._
 
 case class BankAccountCreationRequest(user: String, currency: String, balance: Double) {
-  def toCommand(replyTo: ActorRef[Response]): Command =
+  def toCommand(replyTo: ActorRef[BankResponse]): BankCommand =
     CreateBankAccount(user, currency, balance, replyTo)
 }
 
@@ -46,7 +44,7 @@ object BankAccountCreationRequest {
 }
 
 case class BankAccountUpdateRequest(currency: String, amount: Double) {
-  def toCommand(id: String, replyTo: ActorRef[Response]): Command =
+  def toCommand(id: String, replyTo: ActorRef[BankResponse]): BankCommand =
     UpdateBalance(id, currency, amount, replyTo)
 }
 
@@ -65,16 +63,16 @@ object BankAccountUpdateRequest {
 
 case class FailureResponse(reason: String)
 
-class BankRouter(bank: ActorRef[Command])(implicit system: ActorSystem[_]) {
+class BankRouter(bank: ActorRef[BankCommand])(implicit system: ActorSystem[_]) {
   implicit val timeout: Timeout = Timeout(5.seconds)
 
-  def createBankAccount(request: BankAccountCreationRequest): Future[Response] =
+  def createBankAccount(request: BankAccountCreationRequest): Future[BankResponse] =
     bank.ask(replyTo => request.toCommand(replyTo))
 
-  def getBankAccount(id: String): Future[Response] =
+  def getBankAccount(id: String): Future[BankResponse] =
     bank.ask(replyTo => GetBankAccount(id, replyTo))
 
-  def updateBankAccount(id: String, request: BankAccountUpdateRequest): Future[Response] =
+  def updateBankAccount(id: String, request: BankAccountUpdateRequest): Future[BankResponse] =
     bank.ask(replyTo => request.toCommand(id, replyTo))
 
   def validateRequest[R: Validator](request: R)(routeIfValid: Route): Route =
@@ -108,10 +106,10 @@ class BankRouter(bank: ActorRef[Command])(implicit system: ActorSystem[_]) {
             Payload: new bank details as JSON
         2)  404 Not found
    */
-  val routes                                                                =
-    pathPrefix("bank") {
-      pathEndOrSingleSlash {
-        post {
+   val routes                                                                =
+     pathPrefix("bank-accounts") {
+       pathEndOrSingleSlash {
+         post {
           // parse the payload
           entity(as[BankAccountCreationRequest]) { request =>
             // validation

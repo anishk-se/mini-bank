@@ -3,6 +3,10 @@ package com.rockthejvm.bank.actors
 import akka.actor.typed.{ ActorRef, Behavior }
 import akka.persistence.typed.PersistenceId
 import akka.persistence.typed.scaladsl.{ Effect, EventSourcedBehavior }
+import com.rockthejvm.bank.commands.{ BankCommand, CreateBankAccount, GetBankAccount, UpdateBalance }
+import com.rockthejvm.bank.events.{ BankAccountCreatedEvent, BalanceUpdatedEvent, PersistentBankAccountEvent }
+import com.rockthejvm.bank.responses.{ BankAccountBalanceUpdatedResponse, BankAccountCreatedResponse, BankResponse, GetBankAccountResponse }
+import com.rockthejvm.bank.states.BankAccount
 
 import scala.util.{ Failure, Success, Try }
 
@@ -14,51 +18,11 @@ object PersistentBankAccount {
      - auditing
    */
 
-  // commands = messages
-  sealed trait Command
-  object Command {
-    case class CreateBankAccount(
-      user: String,
-      currency: String,
-      initialBalance: Double,
-      replyTo: ActorRef[Response]) extends Command
-    case class UpdateBalance(
-      id: String,
-      currency: String,
-      amount: Double /* can be < 0*/,
-      replyTo: ActorRef[Response]) extends Command
-    case class GetBankAccount(id: String, replyTo: ActorRef[Response]) extends Command
-  }
-
-  // events = to persist to Cassandra
-  trait Event
-  case class BankAccountCreated(bankAccount: BankAccount) extends Event
-  case class BalanceUpdated(amount: Double)               extends Event
-
-  // state
-  case class BankAccount(
-    id: String,
-    user: String,
-    currency: String,
-    balance: Double)
-
-  // responses
-  sealed trait Response
-  object Response {
-    case class BankAccountCreatedResponse(id: String)                        extends Response
-    case class BankAccountBalanceUpdatedResponse(maybeBankAccount: Try[BankAccount])
-        extends Response
-    case class GetBankAccountResponse(maybeBankAccount: Option[BankAccount]) extends Response
-  }
-
-  import Command._
-  import Response._
-
   // command handler = message handler => persist an event
   // event handler => update state
   // state
 
-  val commandHandler: (BankAccount, Command) => Effect[Event, BankAccount] = (state, command) =>
+  val commandHandler: (BankAccount, BankCommand) => Effect[PersistentBankAccountEvent, BankAccount] = (state, command) =>
     command match {
       case CreateBankAccount(user, currency, initialBalance, bank) =>
         val id = state.id
@@ -71,7 +35,7 @@ object PersistentBankAccount {
           - (the bank surfaces the response to the HTTP server)
          */
         Effect
-          .persist(BankAccountCreated(BankAccount(
+          .persist(BankAccountCreatedEvent(BankAccount(
             id,
             user,
             currency,
@@ -87,22 +51,22 @@ object PersistentBankAccount {
           ))
         else
           Effect
-            .persist(BalanceUpdated(amount))
+            .persist(BalanceUpdatedEvent(amount))
             .thenReply(bank)(newState => BankAccountBalanceUpdatedResponse(Success(newState)))
       case GetBankAccount(_, bank)                                 =>
         Effect.reply(bank)(GetBankAccountResponse(Some(state)))
     }
 
-  val eventHandler: (BankAccount, Event) => BankAccount = (state, event) =>
+  val eventHandler: (BankAccount, PersistentBankAccountEvent) => BankAccount = (state, event) =>
     event match {
-      case BankAccountCreated(bankAccount) =>
+      case BankAccountCreatedEvent(bankAccount) =>
         bankAccount
-      case BalanceUpdated(amount)          =>
+      case BalanceUpdatedEvent(amount)          =>
         state.copy(balance = state.balance + amount)
     }
 
-  def apply(id: String): Behavior[Command] =
-    EventSourcedBehavior[Command, Event, BankAccount](
+  def apply(id: String): Behavior[BankCommand] =
+    EventSourcedBehavior[BankCommand, PersistentBankAccountEvent, BankAccount](
       persistenceId = PersistenceId.ofUniqueId(id),
       emptyState = BankAccount(id, "", "", 0.0), // unused
       commandHandler = commandHandler,
