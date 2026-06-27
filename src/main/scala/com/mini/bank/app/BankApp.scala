@@ -16,7 +16,7 @@ import scala.util.{Try, Success, Failure}
 object BankApp {
 
   def startHttpServer(
-      bank: ActorRef[BankCommand]
+    bank: ActorRef[BankCommand]
   )(implicit system: ActorSystem[_]): Future[akka.http.scaladsl.Http.ServerBinding] = {
     implicit val ec: ExecutionContext = system.executionContext
     val router = new BankRouter(bank)
@@ -40,7 +40,8 @@ object BankApp {
 
     val rootBehavior: Behavior[RootCommand] = Behaviors.setup { context =>
       val bankActor = context.spawn(Bank(), "bank")
-      Behaviors.receiveMessage { case RetrieveBankActor(replyTo) =>
+      Behaviors.receiveMessage {
+        case RetrieveBankActor(replyTo) =>
         replyTo ! bankActor
         Behaviors.same
       }
@@ -50,25 +51,15 @@ object BankApp {
     implicit val timeout: Timeout = Timeout(15.seconds)
     implicit val ec: ExecutionContext = system.executionContext
 
-    val bankActorFuture: Future[ActorRef[BankCommand]] =
-      system.ask(replyTo => RetrieveBankActor(replyTo))
-
+    val bankActorFuture: Future[ActorRef[BankCommand]] = system.ask(replyTo => RetrieveBankActor(replyTo))
     try {
-      val bindingFuture = Await.result(
-        bankActorFuture.flatMap(startHttpServer),
-        30.seconds
-      )
-      // Keep the main thread alive by blocking on StdIn
+      val bindingFuture = Await.result(bankActorFuture.flatMap(startHttpServer), 30.seconds)
       println("Press ENTER to stop the server...")
       scala.io.StdIn.readLine()
-
-      // Graceful shutdown with timeout
       bindingFuture.unbind().foreach { _ =>
         system.log.info("HTTP server unbound, terminating actor system...")
         system.terminate()
       }
-
-      // Wait for the system to terminate with a timeout
       Await.result(system.whenTerminated, 10.seconds)
       system.log.info("Actor system terminated successfully")
     } catch {

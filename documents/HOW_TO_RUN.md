@@ -38,7 +38,7 @@ curl -v -X PUT http://localhost:8080/bank-accounts/5e36bcd7-dd7d-43d6-90f0-de08c
 #### Retrieving the details of a bank account
 
 ```shell
-curl -v http://localhost:8080/bank-accounts/c9a6e5cd-9de9-44b4-a917-b5fe0be88c6e
+curl -v http://localhost:8080/bank-accounts/36374540-4368-428f-a0b1-fa5a166195b8
 ```
 
 ### Check data in cassandra

@@ -8,21 +8,13 @@ import com.mini.bank.utility.responses.BankResponse
 
 object BankAccountCreationRequest {
   implicit val validator: Validator[BankAccountCreationRequest] =
-    new Validator[BankAccountCreationRequest] {
-      override def validate(
-          request: BankAccountCreationRequest
-      ): ValidationResult[BankAccountCreationRequest] = {
-        val userValidation = validateRequired(request.user, "user")
-        val currencyValidation = validateRequired(request.currency, "currency")
-        val balanceValidation = validateMinimum(request.balance, 0, "balance")
-          .combine(validateMinimumAbs(request.balance, 0.01, "balance"))
-
-        (
-          userValidation,
-          currencyValidation,
-          balanceValidation
-        ).mapN(BankAccountCreationRequest.apply)
-      }
+    (request: BankAccountCreationRequest) => {
+      val userValidation = validateRequired(request.user, "user")
+      val currencyValidation = validateRequired(request.currency, "currency")
+      val balanceValidation = validateMinimum(request.balance, 0, "balance").combine(
+        validateMinimumAbs(request.balance, 0.01, "balance")
+      )
+      (userValidation, currencyValidation, balanceValidation).mapN(BankAccountCreationRequest.apply)
     }
 }
 case class BankAccountCreationRequest(user: String, currency: String, balance: Double) {
