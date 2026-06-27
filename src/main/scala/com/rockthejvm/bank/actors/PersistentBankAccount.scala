@@ -1,10 +1,10 @@
 package com.rockthejvm.bank.actors
 
-import akka.actor.typed.{ActorRef, Behavior}
+import akka.actor.typed.{ ActorRef, Behavior }
 import akka.persistence.typed.PersistenceId
-import akka.persistence.typed.scaladsl.{Effect, EventSourcedBehavior}
+import akka.persistence.typed.scaladsl.{ Effect, EventSourcedBehavior }
 
-import scala.util.{Failure, Success, Try}
+import scala.util.{ Failure, Success, Try }
 
 // a single bank account
 object PersistentBankAccount {
@@ -17,24 +17,37 @@ object PersistentBankAccount {
   // commands = messages
   sealed trait Command
   object Command {
-    case class CreateBankAccount(user: String, currency: String, initialBalance: Double, replyTo: ActorRef[Response]) extends Command
-    case class UpdateBalance(id: String, currency: String, amount: Double /* can be < 0*/, replyTo: ActorRef[Response]) extends Command
+    case class CreateBankAccount(
+      user: String,
+      currency: String,
+      initialBalance: Double,
+      replyTo: ActorRef[Response]) extends Command
+    case class UpdateBalance(
+      id: String,
+      currency: String,
+      amount: Double /* can be < 0*/,
+      replyTo: ActorRef[Response]) extends Command
     case class GetBankAccount(id: String, replyTo: ActorRef[Response]) extends Command
   }
 
   // events = to persist to Cassandra
   trait Event
   case class BankAccountCreated(bankAccount: BankAccount) extends Event
-  case class BalanceUpdated(amount: Double) extends Event
+  case class BalanceUpdated(amount: Double)               extends Event
 
   // state
-  case class BankAccount(id: String, user: String, currency: String, balance: Double)
+  case class BankAccount(
+    id: String,
+    user: String,
+    currency: String,
+    balance: Double)
 
   // responses
   sealed trait Response
   object Response {
-    case class BankAccountCreatedResponse(id: String) extends Response
-    case class BankAccountBalanceUpdatedResponse(maybeBankAccount: Try[BankAccount]) extends Response
+    case class BankAccountCreatedResponse(id: String)                        extends Response
+    case class BankAccountBalanceUpdatedResponse(maybeBankAccount: Try[BankAccount])
+        extends Response
     case class GetBankAccountResponse(maybeBankAccount: Option[BankAccount]) extends Response
   }
 
@@ -58,18 +71,25 @@ object PersistentBankAccount {
           - (the bank surfaces the response to the HTTP server)
          */
         Effect
-          .persist(BankAccountCreated(BankAccount(id, user, currency, initialBalance))) // persisted into Cassandra
+          .persist(BankAccountCreated(BankAccount(
+            id,
+            user,
+            currency,
+            initialBalance
+          ))) // persisted into Cassandra
           .thenReply(bank)(_ => BankAccountCreatedResponse(id))
-      case UpdateBalance(_, _, amount, bank) =>
+      case UpdateBalance(_, _, amount, bank)                       =>
         val newBalance = state.balance + amount
         // check here for withdrawal
         if (newBalance < 0) // illegal
-          Effect.reply(bank)(BankAccountBalanceUpdatedResponse(Failure(new RuntimeException("Cannot withdraw more than available"))))
+          Effect.reply(bank)(BankAccountBalanceUpdatedResponse(
+            Failure(new RuntimeException("Cannot withdraw more than available"))
+          ))
         else
           Effect
             .persist(BalanceUpdated(amount))
             .thenReply(bank)(newState => BankAccountBalanceUpdatedResponse(Success(newState)))
-      case GetBankAccount(_, bank) =>
+      case GetBankAccount(_, bank)                                 =>
         Effect.reply(bank)(GetBankAccountResponse(Some(state)))
     }
 
@@ -77,7 +97,7 @@ object PersistentBankAccount {
     event match {
       case BankAccountCreated(bankAccount) =>
         bankAccount
-      case BalanceUpdated(amount) =>
+      case BalanceUpdated(amount)          =>
         state.copy(balance = state.balance + amount)
     }
 

@@ -1,7 +1,7 @@
 package com.rockthejvm.bank.http
 
 import akka.http.scaladsl.server.Directives._
-import akka.actor.typed.{ActorRef, ActorSystem}
+import akka.actor.typed.{ ActorRef, ActorSystem }
 import akka.http.scaladsl.model.StatusCodes
 import akka.http.scaladsl.model.headers.Location
 import com.rockthejvm.bank.actors.PersistentBankAccount.Command
@@ -15,43 +15,52 @@ import akka.util.Timeout
 
 import scala.concurrent.Future
 import scala.concurrent.duration._
-import scala.util.{Success, Failure}
+import scala.util.{ Success, Failure }
 import Validation._
 import akka.http.scaladsl.server.Route
-import cats.data.Validated.{Invalid, Valid}
+import cats.data.Validated.{ Invalid, Valid }
 import cats.implicits._
 
 case class BankAccountCreationRequest(user: String, currency: String, balance: Double) {
-  def toCommand(replyTo: ActorRef[Response]): Command = CreateBankAccount(user, currency, balance, replyTo)
+  def toCommand(replyTo: ActorRef[Response]): Command =
+    CreateBankAccount(user, currency, balance, replyTo)
 }
 
 object BankAccountCreationRequest {
-  implicit val validator: Validator[BankAccountCreationRequest] = new Validator[BankAccountCreationRequest] {
-    override def validate(request: BankAccountCreationRequest): ValidationResult[BankAccountCreationRequest] = {
-      val userValidation = validateRequired(request.user, "user")
-      val currencyValidation = validateRequired(request.currency, "currency")
-      val balanceValidation = validateMinimum(request.balance, 0, "balance")
-        .combine(validateMinimumAbs(request.balance, 0.01, "balance"))
+  implicit val validator: Validator[BankAccountCreationRequest] =
+    new Validator[BankAccountCreationRequest] {
+      override def validate(request: BankAccountCreationRequest)
+        : ValidationResult[BankAccountCreationRequest] = {
+        val userValidation     = validateRequired(request.user, "user")
+        val currencyValidation = validateRequired(request.currency, "currency")
+        val balanceValidation  = validateMinimum(request.balance, 0, "balance")
+          .combine(validateMinimumAbs(request.balance, 0.01, "balance"))
 
-      (userValidation, currencyValidation, balanceValidation).mapN(BankAccountCreationRequest.apply)
+        (
+          userValidation,
+          currencyValidation,
+          balanceValidation
+        ).mapN(BankAccountCreationRequest.apply)
+      }
     }
-  }
 }
 
-
 case class BankAccountUpdateRequest(currency: String, amount: Double) {
-  def toCommand(id: String, replyTo: ActorRef[Response]): Command = UpdateBalance(id, currency, amount, replyTo)
+  def toCommand(id: String, replyTo: ActorRef[Response]): Command =
+    UpdateBalance(id, currency, amount, replyTo)
 }
 
 object BankAccountUpdateRequest {
-  implicit val validator: Validator[BankAccountUpdateRequest] = new Validator[BankAccountUpdateRequest] {
-    override def validate(request: BankAccountUpdateRequest): ValidationResult[BankAccountUpdateRequest] = {
-      val currencyValidation = validateRequired(request.currency, "currency")
-      val amountValidation = validateMinimumAbs(request.amount, 0.01, "amount")
+  implicit val validator: Validator[BankAccountUpdateRequest] =
+    new Validator[BankAccountUpdateRequest] {
+      override def validate(request: BankAccountUpdateRequest)
+        : ValidationResult[BankAccountUpdateRequest] = {
+        val currencyValidation = validateRequired(request.currency, "currency")
+        val amountValidation   = validateMinimumAbs(request.amount, 0.01, "amount")
 
-      (currencyValidation, amountValidation).mapN(BankAccountUpdateRequest.apply)
+        (currencyValidation, amountValidation).mapN(BankAccountUpdateRequest.apply)
+      }
     }
-  }
 }
 
 case class FailureResponse(reason: String)
@@ -70,10 +79,13 @@ class BankRouter(bank: ActorRef[Command])(implicit system: ActorSystem[_]) {
 
   def validateRequest[R: Validator](request: R)(routeIfValid: Route): Route =
     validateEntity(request) match {
-      case Valid(_) =>
+      case Valid(_)          =>
         routeIfValid
       case Invalid(failures) =>
-        complete(StatusCodes.BadRequest, FailureResponse(failures.toList.map(_.errorMessage).mkString(", ")))
+        complete(
+          StatusCodes.BadRequest,
+          FailureResponse(failures.toList.map(_.errorMessage).mkString(", "))
+        )
     }
   /*
     POST /bank/
@@ -96,7 +108,7 @@ class BankRouter(bank: ActorRef[Command])(implicit system: ActorSystem[_]) {
             Payload: new bank details as JSON
         2)  404 Not found
    */
-  val routes =
+  val routes                                                                =
     pathPrefix("bank") {
       pathEndOrSingleSlash {
         post {
@@ -125,13 +137,16 @@ class BankRouter(bank: ActorRef[Command])(implicit system: ActorSystem[_]) {
             /*
               - send command to the bank
               - expect a reply
-              */
+             */
             onSuccess(getBankAccount(id)) {
               //  - send back the HTTP response
               case GetBankAccountResponse(Some(account)) =>
                 complete(account) // 200 OK
-              case GetBankAccountResponse(None) =>
-                complete(StatusCodes.NotFound, FailureResponse(s"Bank account $id cannot be found."))
+              case GetBankAccountResponse(None)          =>
+                complete(
+                  StatusCodes.NotFound,
+                  FailureResponse(s"Bank account $id cannot be found.")
+                )
             }
           } ~
             put {
@@ -142,12 +157,12 @@ class BankRouter(bank: ActorRef[Command])(implicit system: ActorSystem[_]) {
                       - transform the request to a Command
                       - send the command to the bank
                       - expect a reply
-                     */
+                   */
                   onSuccess(updateBankAccount(id, request)) {
                     // send HTTP response
                     case BankAccountBalanceUpdatedResponse(Success(account)) =>
                       complete(account)
-                    case BankAccountBalanceUpdatedResponse(Failure(ex)) =>
+                    case BankAccountBalanceUpdatedResponse(Failure(ex))      =>
                       complete(StatusCodes.BadRequest, FailureResponse(s"${ex.getMessage}"))
                   }
                 }
