@@ -1,5 +1,5 @@
 version := "0.1"
-name := "akka-cassandra-demo"
+name := "mini-bank"
 scalaVersion    := "2.13.18"
 
 lazy val akkaHttpVersion = "10.2.8"
