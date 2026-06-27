@@ -16,8 +16,18 @@ import Validation._
 import akka.http.scaladsl.server.Route
 import cats.data.Validated.{ Invalid, Valid }
 import cats.implicits._
-import com.mini.bank.utility.commands.{BankCommand, CreateBankAccount, GetBankAccount, UpdateBalance}
-import com.mini.bank.utility.responses.{BankAccountBalanceUpdatedResponse, BankAccountCreatedResponse, BankResponse, GetBankAccountResponse}
+import com.mini.bank.utility.commands.{
+  BankCommand,
+  CreateBankAccount,
+  GetBankAccount,
+  UpdateBalance
+}
+import com.mini.bank.utility.responses.{
+  BankAccountBalanceUpdatedResponse,
+  BankAccountCreatedResponse,
+  BankResponse,
+  GetBankAccountResponse
+}
 
 case class BankAccountCreationRequest(user: String, currency: String, balance: Double) {
   def toCommand(replyTo: ActorRef[BankResponse]): BankCommand =
@@ -29,9 +39,9 @@ object BankAccountCreationRequest {
     new Validator[BankAccountCreationRequest] {
       override def validate(request: BankAccountCreationRequest)
         : ValidationResult[BankAccountCreationRequest] = {
-        val userValidation     = validateRequired(request.user, "user")
+        val userValidation = validateRequired(request.user, "user")
         val currencyValidation = validateRequired(request.currency, "currency")
-        val balanceValidation  = validateMinimum(request.balance, 0, "balance")
+        val balanceValidation = validateMinimum(request.balance, 0, "balance")
           .combine(validateMinimumAbs(request.balance, 0.01, "balance"))
 
         (
@@ -54,7 +64,7 @@ object BankAccountUpdateRequest {
       override def validate(request: BankAccountUpdateRequest)
         : ValidationResult[BankAccountUpdateRequest] = {
         val currencyValidation = validateRequired(request.currency, "currency")
-        val amountValidation   = validateMinimumAbs(request.amount, 0.01, "amount")
+        val amountValidation = validateMinimumAbs(request.amount, 0.01, "amount")
 
         (currencyValidation, amountValidation).mapN(BankAccountUpdateRequest.apply)
       }
@@ -77,7 +87,7 @@ class BankRouter(bank: ActorRef[BankCommand])(implicit system: ActorSystem[_]) {
 
   def validateRequest[R: Validator](request: R)(routeIfValid: Route): Route =
     validateEntity(request) match {
-      case Valid(_)          =>
+      case Valid(_) =>
         routeIfValid
       case Invalid(failures) =>
         complete(
@@ -106,79 +116,97 @@ class BankRouter(bank: ActorRef[BankCommand])(implicit system: ActorSystem[_]) {
             Payload: new bank details as JSON
         2)  404 Not found
    */
-   val routes: Route =
-      pathPrefix("bank-accounts") {
-        pathEndOrSingleSlash {
-          post {
-           // parse the payload
-           entity(as[BankAccountCreationRequest]) { request =>
-             // validation
-             validateRequest(request) {
-               /*
+  val routes: Route =
+    pathPrefix("bank-accounts") {
+      pathEndOrSingleSlash {
+        post {
+          // parse the payload
+          entity(as[BankAccountCreationRequest]) { request =>
+            // validation
+            validateRequest(request) {
+              /*
                  - convert the request into a Command for the bank actor
                  - send the command to the bank
                  - expect a reply
-                */
-               onComplete(createBankAccount(request)) {
-                 case Success(BankAccountCreatedResponse(id)) =>
-                   respondWithHeader(Location(s"/bank/$id")) {
-                     complete(StatusCodes.Created)
-                   }
-                 case Success(_) =>
-                   complete(StatusCodes.InternalServerError, FailureResponse("Unexpected response from bank actor"))
-                 case Failure(ex) =>
-                   system.log.error(s"Error creating bank account: ${ex.getMessage}")
-                   complete(StatusCodes.InternalServerError, FailureResponse(s"Failed to create account: ${ex.getMessage}"))
-               }
-             }
-           }
-         }
-       } ~
-         path(Segment) { id =>
-           get {
-             /*
+               */
+              onComplete(createBankAccount(request)) {
+                case Success(BankAccountCreatedResponse(id)) =>
+                  respondWithHeader(Location(s"/bank/$id")) {
+                    complete(StatusCodes.Created)
+                  }
+                case Success(_) =>
+                  complete(
+                    StatusCodes.InternalServerError,
+                    FailureResponse("Unexpected response from bank actor")
+                  )
+                case Failure(ex) =>
+                  system.log.error(s"Error creating bank account: ${ex.getMessage}")
+                  complete(
+                    StatusCodes.InternalServerError,
+                    FailureResponse(s"Failed to create account: ${ex.getMessage}")
+                  )
+              }
+            }
+          }
+        }
+      } ~
+        path(Segment) { id =>
+          get {
+            /*
                - send command to the bank
                - expect a reply
-              */
-             onComplete(getBankAccount(id)) {
-               case Success(GetBankAccountResponse(Some(account))) =>
-                 complete(account) // 200 OK
-               case Success(GetBankAccountResponse(None)) =>
-                 complete(
-                   StatusCodes.NotFound,
-                   FailureResponse(s"Bank account $id cannot be found.")
-                 )
-               case Success(_) =>
-                 complete(StatusCodes.InternalServerError, FailureResponse("Unexpected response from bank actor"))
-               case Failure(ex) =>
-                 system.log.error(s"Error retrieving account $id: ${ex.getMessage}")
-                 complete(StatusCodes.InternalServerError, FailureResponse(s"Failed to retrieve account: ${ex.getMessage}"))
-             }
-           } ~
-             put {
-               entity(as[BankAccountUpdateRequest]) { request =>
-                 // validation
-                 validateRequest(request) {
-                   /*
+             */
+            onComplete(getBankAccount(id)) {
+              case Success(GetBankAccountResponse(Some(account))) =>
+                complete(account) // 200 OK
+              case Success(GetBankAccountResponse(None)) =>
+                complete(
+                  StatusCodes.NotFound,
+                  FailureResponse(s"Bank account $id cannot be found.")
+                )
+              case Success(_) =>
+                complete(
+                  StatusCodes.InternalServerError,
+                  FailureResponse("Unexpected response from bank actor")
+                )
+              case Failure(ex) =>
+                system.log.error(s"Error retrieving account $id: ${ex.getMessage}")
+                complete(
+                  StatusCodes.InternalServerError,
+                  FailureResponse(s"Failed to retrieve account: ${ex.getMessage}")
+                )
+            }
+          } ~
+            put {
+              entity(as[BankAccountUpdateRequest]) { request =>
+                // validation
+                validateRequest(request) {
+                  /*
                        - transform the request to a Command
                        - send the command to the bank
                        - expect a reply
-                    */
-                   onComplete(updateBankAccount(id, request)) {
-                     case Success(BankAccountBalanceUpdatedResponse(Success(account))) =>
-                       complete(account)
-                     case Success(BankAccountBalanceUpdatedResponse(Failure(ex))) =>
-                       complete(StatusCodes.BadRequest, FailureResponse(s"${ex.getMessage}"))
-                     case Success(_) =>
-                       complete(StatusCodes.InternalServerError, FailureResponse("Unexpected response from bank actor"))
-                     case Failure(ex) =>
-                       system.log.error(s"Error updating account $id: ${ex.getMessage}")
-                       complete(StatusCodes.InternalServerError, FailureResponse(s"Failed to update account: ${ex.getMessage}"))
-                   }
-                 }
-               }
-             }
-         }
-     }
+                   */
+                  onComplete(updateBankAccount(id, request)) {
+                    case Success(BankAccountBalanceUpdatedResponse(Success(account))) =>
+                      complete(account)
+                    case Success(BankAccountBalanceUpdatedResponse(Failure(ex))) =>
+                      complete(StatusCodes.BadRequest, FailureResponse(s"${ex.getMessage}"))
+                    case Success(_) =>
+                      complete(
+                        StatusCodes.InternalServerError,
+                        FailureResponse("Unexpected response from bank actor")
+                      )
+                    case Failure(ex) =>
+                      system.log.error(s"Error updating account $id: ${ex.getMessage}")
+                      complete(
+                        StatusCodes.InternalServerError,
+                        FailureResponse(s"Failed to update account: ${ex.getMessage}")
+                      )
+                  }
+                }
+              }
+            }
+        }
+    }
 
 }

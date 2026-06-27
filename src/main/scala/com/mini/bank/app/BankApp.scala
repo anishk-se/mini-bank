@@ -15,17 +15,18 @@ import scala.util.{ Try, Success, Failure }
 
 object BankApp {
 
-  def startHttpServer(bank: ActorRef[BankCommand])(implicit system: ActorSystem[_]): Future[akka.http.scaladsl.Http.ServerBinding] = {
+  def startHttpServer(bank: ActorRef[BankCommand])(implicit system: ActorSystem[_])
+    : Future[akka.http.scaladsl.Http.ServerBinding] = {
     implicit val ec: ExecutionContext = system.executionContext
-    val router                        = new BankRouter(bank)
-    val routes                        = router.routes
+    val router = new BankRouter(bank)
+    val routes = router.routes
 
     val httpBindingFuture = Http().newServerAt("localhost", 8080).bind(routes)
     httpBindingFuture.onComplete {
       case Success(binding) =>
         val address = binding.localAddress
         system.log.info(s"Server online at http://${address.getHostString}:${address.getPort}")
-      case Failure(ex)      =>
+      case Failure(ex) =>
         system.log.error(s"Failed to bind HTTP server, because: $ex")
         system.terminate()
     }
@@ -46,8 +47,8 @@ object BankApp {
     }
 
     implicit val system: ActorSystem[RootCommand] = ActorSystem(rootBehavior, "BankSystem")
-    implicit val timeout: Timeout                 = Timeout(15.seconds)
-    implicit val ec: ExecutionContext             = system.executionContext
+    implicit val timeout: Timeout = Timeout(15.seconds)
+    implicit val ec: ExecutionContext = system.executionContext
 
     val bankActorFuture: Future[ActorRef[BankCommand]] =
       system.ask(replyTo => RetrieveBankActor(replyTo))

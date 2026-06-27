@@ -5,4 +5,3 @@ case class BankAccount(
   user: String,
   currency: String,
   balance: Double)
-

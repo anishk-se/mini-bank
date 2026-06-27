@@ -6,21 +6,21 @@ import cats.implicits._
 object Validation {
 
   // field must be present
-  trait Required[A]   extends (A => Boolean)
+  trait Required[A] extends (A => Boolean)
   // minimum value
-  trait Minimum[A]    extends ((A, Double) => Boolean) // for numerical fields
+  trait Minimum[A] extends ((A, Double) => Boolean) // for numerical fields
   trait MinimumAbs[A] extends ((A, Double) => Boolean) // for numerical fields
 
   // TC instances
-  implicit val requiredString: Required[String]     = _.nonEmpty
-  implicit val minimumInt: Minimum[Int]             = _ >= _
-  implicit val minimumDouble: Minimum[Double]       = _ >= _
-  implicit val minimumIntAbs: MinimumAbs[Int]       = Math.abs(_) >= _
+  implicit val requiredString: Required[String] = _.nonEmpty
+  implicit val minimumInt: Minimum[Int] = _ >= _
+  implicit val minimumDouble: Minimum[Double] = _ >= _
+  implicit val minimumIntAbs: MinimumAbs[Int] = Math.abs(_) >= _
   implicit val minimumDoubleAbs: MinimumAbs[Double] = Math.abs(_) >= _
 
   // usage
-  def required[A](value: A)(implicit req: Required[A]): Boolean                        = req(value)
-  def minimum[A](value: A, threshold: Double)(implicit min: Minimum[A]): Boolean       =
+  def required[A](value: A)(implicit req: Required[A]): Boolean = req(value)
+  def minimum[A](value: A, threshold: Double)(implicit min: Minimum[A]): Boolean =
     min(value, threshold)
   def minimumAbs[A](value: A, threshold: Double)(implicit min: MinimumAbs[A]): Boolean =
     min(value, threshold)

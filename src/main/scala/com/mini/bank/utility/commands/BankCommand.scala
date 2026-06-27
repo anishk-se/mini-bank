@@ -20,4 +20,3 @@ case class UpdateBalance(
 case class GetBankAccount(
   id: String,
   replyTo: ActorRef[BankResponse]) extends BankCommand
-
