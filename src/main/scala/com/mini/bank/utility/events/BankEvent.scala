@@ -1,4 +1,4 @@
-package com.rockthejvm.bank.events
+package com.mini.bank.utility.events
 
 sealed trait BankEvent
 

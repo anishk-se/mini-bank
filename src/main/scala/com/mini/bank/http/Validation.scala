@@ -1,4 +1,4 @@
-package com.rockthejvm.bank.http
+package com.mini.bank.http
 
 import cats.data.ValidatedNel
 import cats.implicits._

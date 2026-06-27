@@ -1,7 +1,6 @@
-package com.rockthejvm.bank.responses
+package com.mini.bank.utility.responses
 
-import com.rockthejvm.bank.states.BankAccount
-
+import com.mini.bank.utility.states.BankAccount
 import scala.util.Try
 
 sealed trait BankResponse

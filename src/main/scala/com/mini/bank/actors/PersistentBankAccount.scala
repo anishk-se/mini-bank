@@ -1,14 +1,15 @@
-package com.rockthejvm.bank.actors
+package com.mini.bank.actors
 
-import akka.actor.typed.{ ActorRef, Behavior }
+import akka.actor.typed.{ ActorRef, Behavior, SupervisorStrategy }
 import akka.persistence.typed.PersistenceId
 import akka.persistence.typed.scaladsl.{ Effect, EventSourcedBehavior }
-import com.rockthejvm.bank.commands.{ BankCommand, CreateBankAccount, GetBankAccount, UpdateBalance }
-import com.rockthejvm.bank.events.{ BankAccountCreatedEvent, BalanceUpdatedEvent, PersistentBankAccountEvent }
-import com.rockthejvm.bank.responses.{ BankAccountBalanceUpdatedResponse, BankAccountCreatedResponse, BankResponse, GetBankAccountResponse }
-import com.rockthejvm.bank.states.BankAccount
+import com.mini.bank.utility.commands.{BankCommand, CreateBankAccount, GetBankAccount, UpdateBalance}
+import com.mini.bank.utility.events.{BalanceUpdatedEvent, BankAccountCreatedEvent, PersistentBankAccountEvent}
+import com.mini.bank.utility.responses.{BankAccountBalanceUpdatedResponse, BankAccountCreatedResponse, BankResponse, GetBankAccountResponse}
+import com.mini.bank.utility.states.BankAccount
 
 import scala.util.{ Failure, Success, Try }
+import scala.concurrent.duration._
 
 // a single bank account
 object PersistentBankAccount {
@@ -68,8 +69,8 @@ object PersistentBankAccount {
   def apply(id: String): Behavior[BankCommand] =
     EventSourcedBehavior[BankCommand, PersistentBankAccountEvent, BankAccount](
       persistenceId = PersistenceId.ofUniqueId(id),
-      emptyState = BankAccount(id, "", "", 0.0), // unused
+      emptyState = BankAccount(id, "", "", 0.0),
       commandHandler = commandHandler,
       eventHandler = eventHandler
-    )
+    ).onPersistFailure(SupervisorStrategy.restartWithBackoff(200.millis, 5.seconds, 0.1))
 }

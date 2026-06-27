@@ -1,7 +1,7 @@
-package com.rockthejvm.bank.commands
+package com.mini.bank.utility.commands
 
 import akka.actor.typed.ActorRef
-import com.rockthejvm.bank.responses.BankResponse
+import com.mini.bank.utility.responses.BankResponse
 
 sealed trait BankCommand
 

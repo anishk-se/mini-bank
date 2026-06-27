@@ -1,13 +1,13 @@
-package com.rockthejvm.bank.app
+package com.mini.bank.app
 
 import akka.actor.typed.{ ActorRef, ActorSystem, Behavior }
 import akka.actor.typed.scaladsl.Behaviors
-import com.rockthejvm.bank.actors.Bank
-import com.rockthejvm.bank.commands.BankCommand
 import akka.actor.typed.scaladsl.AskPattern._
 import akka.http.scaladsl.Http
 import akka.util.Timeout
-import com.rockthejvm.bank.http.BankRouter
+import com.mini.bank.actors.Bank
+import com.mini.bank.http.BankRouter
+import com.mini.bank.utility.commands.BankCommand
 
 import scala.concurrent.{ ExecutionContext, Future, Await }
 import scala.concurrent.duration._
@@ -46,7 +46,7 @@ object BankApp {
     }
 
     implicit val system: ActorSystem[RootCommand] = ActorSystem(rootBehavior, "BankSystem")
-    implicit val timeout: Timeout                 = Timeout(5.seconds)
+    implicit val timeout: Timeout                 = Timeout(15.seconds)
     implicit val ec: ExecutionContext             = system.executionContext
 
     val bankActorFuture: Future[ActorRef[BankCommand]] =
@@ -60,7 +60,16 @@ object BankApp {
       // Keep the main thread alive by blocking on StdIn
       println("Press ENTER to stop the server...")
       scala.io.StdIn.readLine()
-      bindingFuture.unbind().foreach(_ => system.terminate())
+
+      // Graceful shutdown with timeout
+      bindingFuture.unbind().foreach { _ =>
+        system.log.info("HTTP server unbound, terminating actor system...")
+        system.terminate()
+      }
+
+      // Wait for the system to terminate with a timeout
+      Await.result(system.whenTerminated, 10.seconds)
+      system.log.info("Actor system terminated successfully")
     } catch {
       case ex: Exception =>
         system.log.error(s"Error: $ex")

@@ -1,6 +1,6 @@
-package com.rockthejvm.bank.events
+package com.mini.bank.utility.events
 
-import com.rockthejvm.bank.states.BankAccount
+import com.mini.bank.utility.states.BankAccount
 
 sealed trait PersistentBankAccountEvent
 
