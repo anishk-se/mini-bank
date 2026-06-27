@@ -11,3 +11,5 @@ case class BankAccountBalanceUpdatedResponse(maybeBankAccount: Try[BankAccount])
     extends BankResponse
 
 case class GetBankAccountResponse(maybeBankAccount: Option[BankAccount]) extends BankResponse
+
+case class FailureResponse(reason: String)

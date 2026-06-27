@@ -1,8 +1,8 @@
 package com.mini.bank.actors
 
-import akka.actor.typed.{ ActorRef, Behavior, SupervisorStrategy }
+import akka.actor.typed.{ActorRef, Behavior, SupervisorStrategy}
 import akka.persistence.typed.PersistenceId
-import akka.persistence.typed.scaladsl.{ Effect, EventSourcedBehavior }
+import akka.persistence.typed.scaladsl.{Effect, EventSourcedBehavior}
 import com.mini.bank.utility.commands.{
   BankCommand,
   CreateBankAccount,
@@ -22,7 +22,7 @@ import com.mini.bank.utility.responses.{
 }
 import com.mini.bank.utility.states.BankAccount
 
-import scala.util.{ Failure, Success, Try }
+import scala.util.{Failure, Success, Try}
 import scala.concurrent.duration._
 
 // a single bank account
@@ -38,7 +38,7 @@ object PersistentBankAccount {
   // state
 
   val commandHandler
-    : (BankAccount, BankCommand) => Effect[PersistentBankAccountEvent, BankAccount] =
+      : (BankAccount, BankCommand) => Effect[PersistentBankAccountEvent, BankAccount] =
     (state, command) =>
       command match {
         case CreateBankAccount(user, currency, initialBalance, bank) =>
@@ -52,20 +52,26 @@ object PersistentBankAccount {
           - (the bank surfaces the response to the HTTP server)
            */
           Effect
-            .persist(BankAccountCreatedEvent(BankAccount(
-              id,
-              user,
-              currency,
-              initialBalance
-            ))) // persisted into Cassandra
+            .persist(
+              BankAccountCreatedEvent(
+                BankAccount(
+                  id,
+                  user,
+                  currency,
+                  initialBalance
+                )
+              )
+            ) // persisted into Cassandra
             .thenReply(bank)(_ => BankAccountCreatedResponse(id))
         case UpdateBalance(_, _, amount, bank) =>
           val newBalance = state.balance + amount
           // check here for withdrawal
           if (newBalance < 0) // illegal
-            Effect.reply(bank)(BankAccountBalanceUpdatedResponse(
-              Failure(new RuntimeException("Cannot withdraw more than available"))
-            ))
+            Effect.reply(bank)(
+              BankAccountBalanceUpdatedResponse(
+                Failure(new RuntimeException("Cannot withdraw more than available"))
+              )
+            )
           else
             Effect
               .persist(BalanceUpdatedEvent(amount))

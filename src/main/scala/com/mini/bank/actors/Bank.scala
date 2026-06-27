@@ -1,10 +1,10 @@
 package com.mini.bank.actors
 
 import akka.NotUsed
-import akka.actor.typed.scaladsl.{ ActorContext, Behaviors }
-import akka.actor.typed.{ ActorRef, ActorSystem, Behavior, Scheduler, SupervisorStrategy }
+import akka.actor.typed.scaladsl.{ActorContext, Behaviors}
+import akka.actor.typed.{ActorRef, ActorSystem, Behavior, Scheduler, SupervisorStrategy}
 import akka.persistence.typed.PersistenceId
-import akka.persistence.typed.scaladsl.{ Effect, EventSourcedBehavior }
+import akka.persistence.typed.scaladsl.{Effect, EventSourcedBehavior}
 import akka.util.Timeout
 import com.mini.bank.utility.commands.{
   BankCommand,
@@ -12,7 +12,7 @@ import com.mini.bank.utility.commands.{
   GetBankAccount,
   UpdateBalance
 }
-import com.mini.bank.utility.events.{ BankAccountCreatedByBankEvent, BankEvent }
+import com.mini.bank.utility.events.{BankAccountCreatedByBankEvent, BankEvent}
 import com.mini.bank.utility.responses.{
   BankAccountBalanceUpdatedResponse,
   BankResponse,
@@ -30,8 +30,9 @@ object Bank {
   // ...existing code...
 
   // command handler
-  def commandHandler(context: ActorContext[BankCommand])
-    : (BankState, BankCommand) => Effect[BankEvent, BankState] =
+  def commandHandler(
+      context: ActorContext[BankCommand]
+  ): (BankState, BankCommand) => Effect[BankEvent, BankState] =
     (state, command) =>
       command match {
         case createCommand @ CreateBankAccount(_, _, _, _) =>
@@ -46,9 +47,11 @@ object Bank {
               Effect.reply(account)(updateCmd)
             case None =>
               context.log.warn(s"Bank account $id not found for update")
-              Effect.reply(replyTo)(BankAccountBalanceUpdatedResponse(
-                Failure(new RuntimeException("Bank account cannot be found"))
-              ))
+              Effect.reply(replyTo)(
+                BankAccountBalanceUpdatedResponse(
+                  Failure(new RuntimeException("Bank account cannot be found"))
+                )
+              )
           }
         case getCmd @ GetBankAccount(id, replyTo) =>
           state.accounts.get(id) match {
@@ -66,11 +69,14 @@ object Bank {
     (state, event) =>
       event match {
         case BankAccountCreatedByBankEvent(id) =>
-          val account = context.child(id) // exists after command handler,
-            .getOrElse(context.spawn(
-              PersistentBankAccount(id),
-              id
-            )) // does NOT exist in the recovery mode, so needs to be created
+          val account = context
+            .child(id) // exists after command handler,
+            .getOrElse(
+              context.spawn(
+                PersistentBankAccount(id),
+                id
+              )
+            ) // does NOT exist in the recovery mode, so needs to be created
             .asInstanceOf[ActorRef[BankCommand]]
           state.copy(state.accounts + (id -> account))
       }

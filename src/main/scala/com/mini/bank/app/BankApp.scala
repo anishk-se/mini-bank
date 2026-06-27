@@ -1,6 +1,6 @@
 package com.mini.bank.app
 
-import akka.actor.typed.{ ActorRef, ActorSystem, Behavior }
+import akka.actor.typed.{ActorRef, ActorSystem, Behavior}
 import akka.actor.typed.scaladsl.Behaviors
 import akka.actor.typed.scaladsl.AskPattern._
 import akka.http.scaladsl.Http
@@ -9,14 +9,15 @@ import com.mini.bank.actors.Bank
 import com.mini.bank.http.BankRouter
 import com.mini.bank.utility.commands.BankCommand
 
-import scala.concurrent.{ ExecutionContext, Future, Await }
+import scala.concurrent.{ExecutionContext, Future, Await}
 import scala.concurrent.duration._
-import scala.util.{ Try, Success, Failure }
+import scala.util.{Try, Success, Failure}
 
 object BankApp {
 
-  def startHttpServer(bank: ActorRef[BankCommand])(implicit system: ActorSystem[_])
-    : Future[akka.http.scaladsl.Http.ServerBinding] = {
+  def startHttpServer(
+      bank: ActorRef[BankCommand]
+  )(implicit system: ActorSystem[_]): Future[akka.http.scaladsl.Http.ServerBinding] = {
     implicit val ec: ExecutionContext = system.executionContext
     val router = new BankRouter(bank)
     val routes = router.routes
@@ -39,10 +40,9 @@ object BankApp {
 
     val rootBehavior: Behavior[RootCommand] = Behaviors.setup { context =>
       val bankActor = context.spawn(Bank(), "bank")
-      Behaviors.receiveMessage {
-        case RetrieveBankActor(replyTo) =>
-          replyTo ! bankActor
-          Behaviors.same
+      Behaviors.receiveMessage { case RetrieveBankActor(replyTo) =>
+        replyTo ! bankActor
+        Behaviors.same
       }
     }
 

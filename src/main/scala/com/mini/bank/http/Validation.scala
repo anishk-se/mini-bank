@@ -46,14 +46,20 @@ object Validation {
   }
 
   // "main" API
-  def validateMinimum[A: Minimum](value: A, threshold: Double, fieldName: String)
-    : ValidationResult[A] =
+  def validateMinimum[A: Minimum](
+      value: A,
+      threshold: Double,
+      fieldName: String
+  ): ValidationResult[A] =
     if (minimum(value, threshold)) value.validNel
     else if (threshold == 0) NegativeValue(fieldName).invalidNel
     else BelowMinimumValue(fieldName, threshold).invalidNel
 
-  def validateMinimumAbs[A: MinimumAbs](value: A, threshold: Double, fieldName: String)
-    : ValidationResult[A] =
+  def validateMinimumAbs[A: MinimumAbs](
+      value: A,
+      threshold: Double,
+      fieldName: String
+  ): ValidationResult[A] =
     if (minimumAbs(value, threshold)) value.validNel
     else BelowMinimumValue(fieldName, threshold).invalidNel
 
